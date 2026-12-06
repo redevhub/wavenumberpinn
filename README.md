@@ -62,9 +62,8 @@ Run every script from the repository root.
 ├── advpura_2x64.json   advpura_2x128.json   advpura_4x64.json
 ├── advpura_act_tanh.json   advpura_act_sin.json   advpura_act_tg.json
 ├── advpura_F2.json   advpura_F4.json   advpura_F6.json
-├── advdiff_4x64.json   advdiff_act_tg.json   advdiff_F4.json
-│
-└── legacy/                         # single-run scripts and outputs from the first version
+└── advdiff_4x64.json   advdiff_act_tg.json   advdiff_F4.json
+
 ```
 
 ## Reproducing Table 1 and Figures 3–8
