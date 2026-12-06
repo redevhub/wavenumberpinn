@@ -213,9 +213,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--configs", nargs="*", default=list(CONFIGS))
     p.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
-    p.add_argument("--kmaxfrac", type=float, default=0.9)
+    p.add_argument("--kmaxfrac", type=float, default=0.5)
     p.add_argument("--nk", type=int, default=12)
-    p.add_argument("--out", default="block2_seeds_results.json")
     a = p.parse_args()
 
     k_list = np.unique(np.round(
@@ -223,13 +222,13 @@ if __name__ == "__main__":
     print(f"device={DEVICE}  k_max={K_MAX:.1f}  seeds={a.seeds}")
     print(f"wavenumbers={list(k_list)}\n")
 
-    results = []
     for name in a.configs:
+        cfg_results = []
         for seed in a.seeds:
             print(f"[{name}] seed={seed}")
-            results += [dict(config=name, **r)
-                        for r in sweep(CONFIGS[name], k_list, seed)]
-
-    with open(a.out, "w") as f:
-        json.dump(results, f, indent=2)
-    print(f"\nwritten: {a.out}")
+            cfg_results += [dict(config=name, **r)
+                            for r in sweep(CONFIGS[name], k_list, seed)]
+        out_name = f"advpura_{name}.json"
+        with open(out_name, "w") as f:
+            json.dump(cfg_results, f, indent=2)
+        print(f"written: {out_name}")

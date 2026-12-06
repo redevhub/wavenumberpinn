@@ -88,4 +88,4 @@ ax[2].legend(fontsize=8,loc="lower right"); ax[2].grid(alpha=.3,which="both")
 plt.tight_layout(); plt.savefig("fig6_validity.pdf"); plt.savefig("fig6_validity.png",dpi=130)
 np.savetxt("block1_table.csv",np.column_stack([ksv,Re_ex,Re_cap,rho_cap]),delimiter=",",
            header="k_star,Re_kef_exact,Re_kef_capped,rho_capped",comments="")
-print("\nwritten: validity_diagnostic.pdf/.png, block1_table.csv")
+print("\nwritten: fig6_validity.pdf/.png, block1_table.csv")

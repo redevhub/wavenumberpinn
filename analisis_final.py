@@ -9,7 +9,7 @@ Analisis reproducible del estudio de semillas (seed study) para el paper
 Lee los 21 JSON del barrido resembrado (5 semillas x config):
   steady_<cfg>.json    (16 k : k=1,3,...,31 ; k*=k/64)         -> Fig3/4/5, Tabla 1 col. Steady, Fig8
   advpura_<cfg>.json   (12 k ; adveccion pura  nu=0)           -> Tabla 1 col. Adveccion, Fig7 (panel nu=0)
-  advdiff_<cfg>.json   (12 k ; adveccion-difusion nu=0.003)    -> Fig7 (panel nu=0.003, disipacion)
+  advdiff_<cfg>.json   (20 k ; adveccion-difusion nu=0.003)    -> Fig7 (panel nu=0.003, disipacion)
 con cfg in {2x64,2x128,4x64, act_tanh,act_sin,act_tg, F2,F4,F6}
 (advdiff solo existe para 4x64, act_tg, F4).
 
@@ -18,6 +18,7 @@ Genera, en ./out/ :
   - Fig3_arquitectura.{pdf,png}
   - Fig4_activacion.{pdf,png}
   - Fig5_fourier.{pdf,png}
+  - Fig6_adveccion.{pdf,png}
   - Fig7_disipacion.{pdf,png}
   - Fig8_loss_vs_rho.{pdf,png}
   - bands_summary.txt      (todos los numeros, para el texto)

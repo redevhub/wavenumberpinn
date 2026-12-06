@@ -27,7 +27,7 @@ Each (config, k, seed) is trained independently.  All records go to one JSON
 with 'seed' and the exact targets, so the plotting step can report the mean
 and the spread across seeds and compare recovered vs exact dissipation.
 
-This file is a faithful extension of block2_v2.py: the network, training and
+This file is a faithful extension of block2_seeds.py: the network, training and
 recovery are unchanged except for the added -nu u_xx term in the residual and
 the exact-target bookkeeping in diagnose().
 """
@@ -243,22 +243,22 @@ def main():
     global NU
     p = argparse.ArgumentParser()
     p.add_argument("--configs", nargs="*", default=list(CONFIGS))
-    p.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
+    p.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
     p.add_argument("--nu", type=float, default=0.003,
                    help="diffusion coefficient; 0 = pure advection")
-    p.add_argument("--kmaxfrac", type=float, default=0.9)
+    p.add_argument("--kmaxfrac", type=float, default=0.5)
     p.add_argument("--nk", type=int, default=20)
-    p.add_argument("--out", default="block3_advdiff_results.json")
     a = p.parse_args()
 
     NU = a.nu
+    prefix = "advdiff" if NU > 0 else "advpura"
     k_list = np.unique(np.round(
         np.linspace(1, a.kmaxfrac * K_MAX, a.nk)).astype(int))
     print(f"device={DEVICE}  k_max={K_MAX:.1f}  nu={NU}  seeds={a.seeds}")
     print(f"wavenumbers={list(k_list)}\n")
 
-    results = []
     for name in a.configs:
+        cfg_results = []
         for seed in a.seeds:
             print(f"[{name}] seed={seed}")
             for k in k_list:
@@ -268,16 +268,16 @@ def main():
                 d["seed"] = seed
                 d["config"] = name
                 d.update({kk: vv for kk, vv in CONFIGS[name].items()})
-                results.append(d)
+                cfg_results.append(d)
                 flag = "ok " if d["valid"] else "RHO"
                 print(f"  k={k:5.0f} k*={d['k_star']:.3f} {flag} "
                       f"Re={d['Re_kef_star']:+.4f}({d['Re_kef_star_exact']:+.4f}) "
                       f"Im={d['Im_kef_star']:+.4f}({d['Im_kef_star_exact']:+.4f}) "
                       f"rho={d['rho']:.2e} loss={loss:.1e}")
-
-    with open(a.out, "w") as f:
-        json.dump(results, f, indent=2)
-    print(f"\nwritten: {a.out}")
+        out_name = f"{prefix}_{name}.json"
+        with open(out_name, "w") as f:
+            json.dump(cfg_results, f, indent=2)
+        print(f"written: {out_name}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 """
-block_steady.py  --  seeded steady-case study (points-2 solidity)
+block_steady.py  :  seeded steady-case study (points-2 solidity)
 
 Unifies the three steady studies of the paper into one self-contained script
 that loops over random seeds and writes a single JSON, so the plotting/table
@@ -19,7 +19,7 @@ matches the original runs:
   * Fourier       (4x64, F=2,4,6, tanh core)  -> AdamW (warmup+clip) + L-BFGS
 
 The recovery (projection onto cos/sin, rho, Re/Im) is the exact convention used
-by figura3/4/5.py, evaluated on the same 128-point grid, so numbers are
+for the published figures, evaluated on the same 128-point grid, so numbers are
 comparable to the published figures.
 
 Each (config, k, seed) is trained independently; records carry 'seed' so the
@@ -81,7 +81,7 @@ class MLP(nn.Module):
 
 
 class FourierFeatures1D(nn.Module):
-    """Harmonic Fourier features, learnable, as in keff_cuda_optimized_Fourier."""
+    """Harmonic Fourier features, learnable."""
     def __init__(self, n_frequencies, f_max):
         super().__init__()
         freqs = torch.linspace(1.0, float(f_max), n_frequencies).unsqueeze(1)
@@ -325,14 +325,13 @@ def run_one(name, k, seed):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--configs", nargs="*", default=list(CONFIGS))
-    p.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
+    p.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
     p.add_argument("--kstep", type=int, default=2,
                    help="wavenumber step; paper uses odd integers 1..63 (=2)")
-    p.add_argument("--kmaxfrac", type=float, default=0.98,
+    p.add_argument("--kmaxfrac", type=float, default=0.5,
                    help="sweep up to this fraction of Nyquist; "
                         "lower (e.g. 0.5) halves runtime since all bands "
                         "lie well below it")
-    p.add_argument("--out", default="block_steady_results.json")
     a = p.parse_args()
 
     kmax = int(a.kmaxfrac * K_MAX)
@@ -340,21 +339,21 @@ def main():
     print(f"device={DEVICE}  k_max={K_MAX:.0f}  seeds={a.seeds}")
     print(f"wavenumbers={k_list}\n")
 
-    results = []
     for name in a.configs:
+        cfg_results = []
         for seed in a.seeds:
             print(f"[{name}] seed={seed}")
             for k in k_list:
                 d = run_one(name, float(k), seed)
-                results.append(d)
+                cfg_results.append(d)
                 flag = "ok " if d["valid"] else "RHO"
                 print(f"  k={k:5.0f} k*={d['k_star']:.3f} {flag} "
                       f"Re={d['Re_kef_star']:+.4f} "
                       f"rho={d['rho']:.2e} loss={d['final_loss']:.1e}")
-
-    with open(a.out, "w") as f:
-        json.dump(results, f, indent=2)
-    print(f"\nwritten: {a.out}")
+        out_name = f"steady_{name}.json"
+        with open(out_name, "w") as f:
+            json.dump(cfg_results, f, indent=2)
+        print(f"written: {out_name}")
 
 
 if __name__ == "__main__":

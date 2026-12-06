@@ -37,10 +37,6 @@ Run every script from the repository root.
 │   # --- reference implementation of the diagnostic ---
 ├── spectral_diagnostic.py          # recovery of k_eff + the two indicators (Sec. 2.2)
 │
-│   # --- PINN training utilities (imported by the seed scripts) ---
-├── keff_cuda_optimized.py          # get_device, train_pinn / train_steady back-end
-├── keff_cuda_optimized_Fourier.py  # Fourier-feature training back-end
-│
 │   # --- seed studies (generate the 21 JSON result files) ---
 ├── block_steady.py                 # steady problem, 5 seeds   -> steady_*.json
 ├── block2_seeds.py                 # pure advection (nu = 0), 5 seeds -> advpura_*.json
