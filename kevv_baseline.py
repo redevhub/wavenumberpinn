@@ -10,36 +10,36 @@ from plotBaseline import *
 
 def solve_finite_differences(k_target, num_points=128, scheme='central'):
     """
-    Resuelve du/dx = -sin(k*x) usando diferencias finitas
+    Solves du/dx = -sin(k*x) using finite differences
     
-    Condición de contorno: u(0) = 1/k, u(2π) = 1/k (periódica)
+    Boundary condition: u(0) = 1/k, u(2π) = 1/k (periodic)
     
     Parameters
     ----------
     k_target : float
-        Número de onda objetivo
+        Target wavenumber
     num_points : int
-        Número de puntos en la malla
+        Number of mesh points
     scheme : str
-        'central', 'forward', o 'backward'
+        'central', 'forward', or 'backward'
     
     Returns
     -------
-    dict con solución
+    dict with solution
     """
     
-    # Crear malla
+    # Create mesh
     x = np.linspace(0, 2*np.pi, num_points)
     dx = x[1] - x[0]
     
     # Vector RHS
     f = -np.sin(k_target * x)  # -sin(k*x)
     
-    # Matriz sistema: Diferencias finitas central
+    # Matrix system: Central finite differences
     # u_x ≈ (u_{i+1} - u_{i-1}) / (2*dx) = f(x_i)
     
     if scheme == 'central':
-        # Matriz para diferencias centrales
+        # Central differences matrix
         # (u_{i+1} - u_{i-1}) / (2*dx) = f(x_i)
         # => u_{i+1} - u_{i-1} = 2*dx*f(x_i)
         
@@ -47,7 +47,7 @@ def solve_finite_differences(k_target, num_points=128, scheme='central'):
         b = 2 * dx * f
         
         for i in range(num_points):
-            i_plus = (i + 1) % num_points   # Periódica
+            i_plus = (i + 1) % num_points   # Periodic
             i_minus = (i - 1) % num_points
             
             A[i, i_plus] = 1
@@ -96,7 +96,7 @@ def solve_finite_differences(k_target, num_points=128, scheme='central'):
             A[i, ip3] = -1.0/60.0
    
     elif scheme == 'forward':
-        # Diferencias hacia adelante
+        #Forward differences
         # (u_{i+1} - u_i) / dx = f(x_i)
         
         A = np.zeros((num_points, num_points))
@@ -108,7 +108,7 @@ def solve_finite_differences(k_target, num_points=128, scheme='central'):
             A[i, i_plus] = 1
     
     elif scheme == 'backward':
-        # Diferencias hacia atrás
+        # Backward differences
         # (u_i - u_{i-1}) / dx = f(x_i)
         
         A = np.zeros((num_points, num_points))
@@ -119,7 +119,7 @@ def solve_finite_differences(k_target, num_points=128, scheme='central'):
             A[i, i] = 1
             A[i, i_minus] = -1
     elif scheme == 'upwind2':
-        # Esquema upwind de segundo orden (flujo positivo)
+        # Second order upwind scheme (positive flux)
         # (3u_i - 4u_{i-1} + u_{i-2}) / (2*dx) = f(x_i)
         
         A = np.zeros((num_points, num_points))
@@ -135,12 +135,12 @@ def solve_finite_differences(k_target, num_points=128, scheme='central'):
     else:
         raise ValueError(f"Scheme '{scheme}' not recognized")
     
-    # Resolver sistema lineal
+    # Solve linear system
 
     u_fd = np.linalg.solve(A[1:-1,1:-1], b[1:-1])
 
     u_fd = np.r_[0,u_fd]
-    # Normalizar a u(0) = 1/k
+    # Normalise u(0) = 1/k
     u_fd = u_fd - u_fd[0] + 1/k_target
     u_fd = np.r_[u_fd,u_fd[0]]
     return {
@@ -230,13 +230,13 @@ if __name__ == '__main__':
     plot_first_derivative_modified_wavenumber()
     num_interior = 128
     
-    # Calcular k_max de la malla de entrenamiento
+    # Calculate k_max in training mesh
     x_interior_dummy = np.linspace(0, 2*np.pi, num_interior)
     dx = x_interior_dummy[1] - x_interior_dummy[0]
     k_max = np.pi / dx
     
     k_max_safe = 1 * k_max
-    k_valores = np.r_[np.arange(1, k_max_safe, 3),k_max]  # 10 valores uniformes
+    k_valores = np.r_[np.arange(1, k_max_safe, 3),k_max]  # 10 uniform values
     
     results = []
     

@@ -1,12 +1,12 @@
 """
-block_steady.py  :  seeded steady-case study (points-2 solidity)
+block_steady.py  :  seeded steady-case study
 
 Unifies the three steady studies of the paper into one self-contained script
-that loops over random seeds and writes a single JSON, so the plotting/table
+that loops over random seeds and writes one JSON per configuration, so the plotting/table
 step can report the certified band as mean +/- spread across seeds instead of
 a single run.
 
-Steady test problem (unchanged from the paper):
+Steady test case:
 
     du/dx = -sin(k x),   x in [0, 2*pi],   u(0) = 1/k,  periodic
     exact: u(x) = (1/k) cos(k x)
@@ -18,13 +18,11 @@ matches the original runs:
   * activation    (4x128: tanh, sin, tanh-Gaussian) -> AdamW only, no L-BFGS
   * Fourier       (4x64, F=2,4,6, tanh core)  -> AdamW (warmup+clip) + L-BFGS
 
-The recovery (projection onto cos/sin, rho, Re/Im) is the exact convention used
-for the published figures, evaluated on the same 128-point grid, so numbers are
-comparable to the published figures.
+The recovery (projection onto cos/sin, rho, Re/Im) is used
+in the published figures, evaluated on the same 128-point grid.
 
 Each (config, k, seed) is trained independently; records carry 'seed' so the
-downstream step can aggregate.  This replaces the single-run .npz pipeline for
-the purpose of the seed study; it does not touch your existing scripts.
+downstream step can aggregate.
 """
 import argparse
 import json
@@ -42,9 +40,7 @@ N_GRID = 128
 K_MAX = math.pi / (L / N_GRID)          # Nyquist, = 64 for N_GRID=128
 
 
-# ----------------------------------------------------------------------
 # networks
-# ----------------------------------------------------------------------
 class Sin(nn.Module):
     def forward(self, x):
         return torch.sin(x)
@@ -123,9 +119,7 @@ class FourierModel(nn.Module):
         return self.core(self.features(x))
 
 
-# ----------------------------------------------------------------------
 # training protocol A: AdamW only (architecture + activation)
-# ----------------------------------------------------------------------
 def train_steady(k, width, depth, activation, seed,
                  epochs=200000, lr=1e-3, num_interior=N_GRID):
     torch.manual_seed(seed)
@@ -171,9 +165,7 @@ def train_steady(k, width, depth, activation, seed,
     return model, best
 
 
-# ----------------------------------------------------------------------
 # training protocol B: AdamW (warmup + clip) + L-BFGS (Fourier study)
-# ----------------------------------------------------------------------
 def train_fourier(k, n_modes, seed,
                   epochs=200000, lr=1e-4, num_interior=N_GRID):
     torch.manual_seed(seed)
@@ -256,9 +248,7 @@ def train_fourier(k, n_modes, seed,
     return model, best
 
 
-# ----------------------------------------------------------------------
-# recovery (figura3/4/5 convention)
-# ----------------------------------------------------------------------
+# recovery 
 def analyze(y, k):
     x = np.arange(len(y)) * (2 * np.pi / len(y))
     c = np.cos(k * x)
@@ -288,9 +278,7 @@ def diagnose(model, k):
             "rho": rho, "valid": rho < 0.05}
 
 
-# ----------------------------------------------------------------------
 # configs
-# ----------------------------------------------------------------------
 # kind: "steady" (protocol A) or "fourier" (protocol B)
 CONFIGS = {
     "2x64":     dict(kind="steady", width=64,  depth=2, activation="tanh"),

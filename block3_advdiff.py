@@ -20,16 +20,13 @@ single-harmonic and the recovery assumption holds exactly for it.
 
 With --nu 0 the equation reduces to pure advection (Im -> 0), so the same
 script runs:
-    * point 2 : seed + fine-sweep study of the advection case   (--nu 0)
-    * point 3 : the new advection-diffusion case                 (--nu > 0)
+    * seed + fine-sweep study of pure advection   (--nu 0)
+    * advection-diffusion case  (--nu > 0)
 
-Each (config, k, seed) is trained independently.  All records go to one JSON
+Each (config, k, seed) is trained independently. Each configuration's records go to its own JSON,
 with 'seed' and the exact targets, so the plotting step can report the mean
 and the spread across seeds and compare recovered vs exact dissipation.
 
-This file is a faithful extension of block2_seeds.py: the network, training and
-recovery are unchanged except for the added -nu u_xx term in the residual and
-the exact-target bookkeeping in diagnose().
 """
 import argparse
 import json
