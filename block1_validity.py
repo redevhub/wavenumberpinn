@@ -1,6 +1,4 @@
 """
-Neither experiment requires retraining anything.
-
   (A) Leakage.  The projection is exact only when the target
       harmonic is periodic on the domain, i.e. k is an integer multiple
       of 2*pi/L.  A continuous k-sweep violates this and injects an
@@ -31,7 +29,7 @@ for k in [6, 6.4, 19, 19.2, 45, 44.8, 58, 57.6, 61, 63]:
     rowsA.append((k,k/kmax,isint,e,rho))
     print(f"{k:7.2f} {k/kmax:7.3f} {str(isint):>9} {e:13.3e} {rho:12.3e}")
 print("\n-> With integer k the recovery is exact to machine precision across")
-print("   the whole band, including k* = 0.98.  The irregularity reported")
+print("   the whole band, including k* = 0.5.  The irregularity reported")
 print("   is therefore NOT intrinsic to the recovery for an")
 print("   exact linear operator.  rho detects the leakage case correctly.")
 

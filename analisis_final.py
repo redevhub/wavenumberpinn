@@ -1,31 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-analisis_final.py
-=================
-Analisis reproducible del estudio de semillas (seed study) para el paper
-"Modified Wavenumber Analysis Extended to Physics-Informed Neural Networks".
-
-Lee los 21 JSON del barrido resembrado (5 semillas x config):
-  steady_<cfg>.json    (16 k : k=1,3,...,31 ; k*=k/64)         -> Fig3/4/5, Tabla 1 col. Steady, Fig8
-  advpura_<cfg>.json   (12 k ; adveccion pura  nu=0)           -> Tabla 1 col. Adveccion, Fig7 (panel nu=0)
-  advdiff_<cfg>.json   (20 k ; adveccion-difusion nu=0.003)    -> Fig7 (panel nu=0.003, disipacion)
-con cfg in {2x64,2x128,4x64, act_tanh,act_sin,act_tg, F2,F4,F6}
-(advdiff solo existe para 4x64, act_tg, F4).
-
-Genera, en ./out/ :
-  - tabla1_bands.tex       (Tabla 1 en formato sn-jnl, \botrule, caption arriba)
-  - Fig3_arquitectura.{pdf,png}
-  - Fig4_activacion.{pdf,png}
-  - Fig5_fourier.{pdf,png}
-  - Fig6_adveccion.{pdf,png}
-  - Fig7_disipacion.{pdf,png}
-  - Fig8_loss_vs_rho.{pdf,png}
-  - bands_summary.txt      (todos los numeros, para el texto)
-
-Uso:  python analisis_final.py
-"""
-
 import json, os, glob
 import numpy as np
 import matplotlib
@@ -33,19 +5,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-# --------------------------------------------------------------------------
-# Parametros del problema (coherentes con el codigo de entrenamiento)
-# --------------------------------------------------------------------------
-RHO_THR  = 0.05          # umbral de residuo de proyeccion para "valido"
-K_MAX    = 64            # numero de onda de Nyquist (N=128 -> pi/(L/N)=64)
+# Parameters
+RHO_THR  = 0.05          # projection residue threshold 
+K_MAX    = 64            # Nyquist wavenumber (N=128 -> pi/(L/N)=64)
 SEEDS    = [0, 1, 2, 3, 4]
-KSTAR_MAX_PLOT = 0.5     # las figuras se recortan a k*<=0.5 (por encima ya satura)
+KSTAR_MAX_PLOT = 0.5     
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(HERE, "out")
 os.makedirs(OUT, exist_ok=True)
 
-# Grupos de configuraciones y su presentacion
+# Configuration groups and display
 GROUPS = {
     "arquitectura": ["2x64", "2x128", "4x64"],
     "activacion":   ["act_tanh", "act_sin", "act_tg"],
@@ -56,18 +26,16 @@ DISP = {
     "act_tanh": "4$\\times$128 tanh", "act_sin": "4$\\times$128 sin", "act_tg": "4$\\times$128 tanh+Gauss",
     "F2": "Fourier $F{=}2$", "F4": "Fourier $F{=}4$", "F6": "Fourier $F{=}6$",
 }
-# Para la tabla (texto plano por estudio)
+# Table
 TAB_STUDY = [
     ("Architecture", [("2x64","$2\\times64$"), ("2x128","$2\\times128$"), ("4x64","$4\\times64$")]),
     ("Activation",   [("act_tanh","tanh"), ("act_sin","sin"), ("act_tg","tanh+Gaussian")]),
     ("Fourier",      [("F2","$F=2$"), ("F4","$F=4$"), ("F6","$F=6$")]),
 ]
-COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd"]   # azul, rojo, verde, morado
+COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd"]   
 LSTYLE = ["-", "--", "-.", ":"]
 
-# --------------------------------------------------------------------------
-# Carga
-# --------------------------------------------------------------------------
+# Load
 def load(kind, cfg):
     fn = os.path.join(HERE, f"{kind}_{cfg}.json")
     if not os.path.exists(fn):
@@ -76,7 +44,7 @@ def load(kind, cfg):
         return json.load(f)
 
 def by_seed(entries):
-    """dict seed -> lista de entries ordenada por k."""
+    """dict seed -> entry list sorted by k."""
     d = {}
     for e in entries:
         d.setdefault(int(e["seed"]), []).append(e)
@@ -84,13 +52,11 @@ def by_seed(entries):
         d[s].sort(key=lambda e: e["k"])
     return d
 
-# --------------------------------------------------------------------------
-# Definiciones de banda certificada
-# --------------------------------------------------------------------------
+# Certified band definitions
 def contiguous_band(seq_sorted):
-    """seq_sorted: lista de (k_star, valid) ordenada por k ascendente.
-    Devuelve el mayor k* valido de forma contigua desde el primer k.
-    0.0 si el primer k ya falla."""
+    """seq_sorted: (k_star, valid) sorted by growing k.
+    Returns highest valid k* contiguously from first k.
+    0.0 if first k already fails."""
     band = 0.0
     for kstar, valid in seq_sorted:
         if valid:
@@ -100,7 +66,7 @@ def contiguous_band(seq_sorted):
     return band
 
 def per_seed_bands(entries):
-    """Banda contigua por semilla -> lista de k* (una por semilla presente)."""
+    """Contiguous band per seed -> k* list (one per seed)."""
     d = by_seed(entries)
     out = {}
     for s, es in d.items():
@@ -109,9 +75,8 @@ def per_seed_bands(entries):
     return out
 
 def majority_band(entries, n_req=3):
-    """Mayor k* tal que, de forma contigua desde el primer k, >= n_req/5 semillas son validas."""
+    """Highest k* so that, contiguously from first k, >= n_req/5 seeds are valid."""
     d = by_seed(entries)
-    # conjunto ordenado de k presentes
     ks = sorted({e["k"] for e in entries})
     band = 0.0
     for k in ks:
@@ -131,11 +96,11 @@ def majority_band(entries, n_req=3):
     return band
 
 def edge_median_rho(entries):
-    """Mediana (sobre semillas) de rho en el primer k que rompe la banda mayoritaria."""
+    """Median (over seeds) of rho in first k that breaks main band."""
     d = by_seed(entries)
     ks = sorted({e["k"] for e in entries})
     mb = majority_band(entries)
-    # primer k con k_star > mb
+    # first k with k_star > mb
     kbreak = None
     for k in ks:
         kstar = k / K_MAX
@@ -168,11 +133,9 @@ def summarize(kind, cfg):
         "n_seeds": len(psb),
     }
 
-# --------------------------------------------------------------------------
-# Agregacion para curvas (mediana + banda inter-semilla)
-# --------------------------------------------------------------------------
+# Curve aggregation (median + inter-seed band)
 def aggregate_curve(entries, field):
-    """Devuelve, por k sobre las semillas: k*, media, sd, mediana, p25, p75."""
+    """Returns k*, avg, sd, median, p25, p75."""
     d = by_seed(entries)
     ks = sorted({e["k"] for e in entries})
     ks_star, mean, sd, med, p25, p75 = [], [], [], [], [], []
@@ -191,17 +154,13 @@ def aggregate_curve(entries, field):
             np.array(med), np.array(p25), np.array(p75))
 
 def _center_band(field, agg):
-    """Estadistico a dibujar segun el campo:
-       Re/Im (lineal) -> media y banda media+/-sd ;
-       rho (log)      -> mediana y banda [p25,p75]."""
+    """Re/Im (linear) ->avg & avg band+/-sd ;
+       rho (log)      -> median & band [p25,p75]."""
     ks, mean, sd, med, p25, p75 = agg
     if field == "rho":
         return ks, med, p25, p75
     return ks, mean, mean - sd, mean + sd
 
-# --------------------------------------------------------------------------
-# FIGURAS 3/4/5  (estacionario, resembrado, 3 paneles)
-# --------------------------------------------------------------------------
 def spectral_figure(group_key, fname, title=None):
     cfgs = GROUPS[group_key]
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.2))
@@ -241,13 +200,10 @@ def spectral_figure(group_key, fname, title=None):
     fig.savefig(os.path.join(OUT, fname + ".png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-# --------------------------------------------------------------------------
-# FIGURA 6  (adveccion pura, resembrada: dispersion + residuo)
-# --------------------------------------------------------------------------
 def advection_figure(fname):
-    cfgs = ["act_tanh", "act_tg", "F4", "F6"]   # representativas (como en el paper)
+    cfgs = ["act_tanh", "act_tg", "F4", "F6"]   
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
-    # Panel A: dispersion Re
+    # Panel A: Re dispersion
     axA = axes[0]
     for i, cfg in enumerate(cfgs):
         e = load("advpura", cfg)
@@ -261,7 +217,7 @@ def advection_figure(fname):
     axA.set_title("Dispersion"); axA.grid(True, ls=":", alpha=0.6)
     axA.set_xlim(0, KSTAR_MAX_PLOT); axA.set_ylim(0, KSTAR_MAX_PLOT)
     axA.legend(frameon=True, fontsize=8, loc="upper left")
-    # Panel B: residuo rho
+    # Panel B: rho residue
     axB = axes[1]
     for i, cfg in enumerate(cfgs):
         e = load("advpura", cfg)
@@ -279,15 +235,12 @@ def advection_figure(fname):
     fig.savefig(os.path.join(OUT, fname + ".png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-# --------------------------------------------------------------------------
-# FIGURA 7  (disipacion: nu=0 frente a nu=0.003)
-# --------------------------------------------------------------------------
 def dissipation_figure(fname):
-    cfgs = ["4x64", "act_tg", "F4"]   # las 3 configs con advdiff
+    cfgs = ["4x64", "act_tg", "F4"]   
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
-    YLIM = (-0.052, 0.004)            # mismo eje Y en ambos paneles
+    YLIM = (-0.052, 0.004)            
 
-    # Panel A: adveccion pura nu=0  (Im ~ 0)
+    # Panel A: pure advection nu=0  (Im ~ 0)
     axA = axes[0]
     for i, cfg in enumerate(cfgs):
         e = load("advpura", cfg)
@@ -306,7 +259,7 @@ def dissipation_figure(fname):
     axA.set_ylim(*YLIM)
     axA.legend(frameon=True, fontsize=8, loc="lower left")
 
-    # Panel B: adveccion-difusion nu=0.003 (Im recupera -nu k^2/(c k_max))
+    # Panel B: advection-diffusion nu=0.003 (Im recovers -nu k^2/(c k_max))
     axB = axes[1]
     for i, cfg in enumerate(cfgs):
         e = load("advdiff", cfg)
@@ -316,7 +269,7 @@ def dissipation_figure(fname):
         axB.plot(ks[m], c[m], LSTYLE[i], color=COLORS[i], lw=1.8, marker="o",
                  ms=3, label=DISP[cfg])
         axB.fill_between(ks[m], lo[m], hi[m], color=COLORS[i], alpha=0.18)
-    # curva exacta -nu k^2 /(c k_max) con nu=0.003, c=1
+    # exact curve -nu k^2 /(c k_max) with nu=0.003, c=1
     e = load("advdiff", "4x64")
     kse, exe, *_ = aggregate_curve(e, "Im_kef_star_exact")
     m = kse <= KSTAR_MAX_PLOT + 1e-9
@@ -334,9 +287,6 @@ def dissipation_figure(fname):
     fig.savefig(os.path.join(OUT, fname + ".png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-# --------------------------------------------------------------------------
-# FIGURA 8  (loss final vs rho ; desacople)
-# --------------------------------------------------------------------------
 def loss_rho_figure(fname):
     fig, ax = plt.subplots(figsize=(6.2, 4.6))
     allcfg = GROUPS["arquitectura"] + GROUPS["activacion"] + GROUPS["fourier"]
@@ -350,13 +300,12 @@ def loss_rho_figure(fname):
                 lo_v.append(L); rho_v.append(r)
             else:
                 lo_i.append(L); rho_i.append(r)
-    ax.set_xscale("log"); ax.set_yscale("log")   # fijar escala log ANTES de dibujar
+    ax.set_xscale("log"); ax.set_yscale("log")   
     ax.scatter(lo_v, rho_v, s=16, c="#2ca02c", alpha=0.7, edgecolors="none",
                label=r"valid ($\rho<0.05$)")
     ax.scatter(lo_i, rho_i, s=16, c="#d62728", alpha=0.7, edgecolors="none",
                label=r"invalid ($\rho\geq0.05$)")
     ax.axhline(RHO_THR, color="k", ls="--", lw=1.0, alpha=0.8)
-    # etiqueta en coordenadas (x: fraccion de eje, y: datos) -> siempre dentro del marco
     ax.text(0.02, RHO_THR*1.15, r"$\rho=0.05$", fontsize=8,
             transform=ax.get_yaxis_transform())
     ax.set_xlabel(r"final training loss")
@@ -369,9 +318,6 @@ def loss_rho_figure(fname):
     fig.savefig(os.path.join(OUT, fname + ".png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-# --------------------------------------------------------------------------
-# TABLA 1  (formato sn-jnl, \botrule)
-# --------------------------------------------------------------------------
 def build_table(steady_sum, adv_sum):
     def cell(s):
         if s is None or s["n_seeds"] == 0:
@@ -398,15 +344,13 @@ def build_table(steady_sum, adv_sum):
     lines.append(r"\end{table}")
     return "\n".join(lines)
 
-# --------------------------------------------------------------------------
 # MAIN
-# --------------------------------------------------------------------------
 def main():
     allcfg = GROUPS["arquitectura"] + GROUPS["activacion"] + GROUPS["fourier"]
     steady_sum = {c: summarize("steady", c) for c in allcfg}
     adv_sum    = {c: summarize("advpura", c) for c in allcfg}
 
-    # --- resumen numerico ---
+    # --- numerical sum up ---
     rep = []
     rep.append("="*78)
     rep.append("BANDAS CERTIFICADAS ROBUSTAS  (rho<0.05)   [k* = k/64]")
@@ -425,7 +369,7 @@ def main():
                 continue
             rep.append(f"{c:12s} | {s['mean']:.3f} +/- {s['std']:.3f}      | "
                        f"{s['min']:.3f}..{s['max']:.3f} | {s['maj']:8.3f} | {s['edge_rho']:9.3f}")
-    # advdiff: bandas (disipacion) para referencia
+    # advdiff: dissipation bands for reference
     rep.append("")
     rep.append("--- ADVECCION-DIFUSION (nu=0.003)  [solo 4x64, act_tg, F4] ---")
     rep.append(hdr)
@@ -440,14 +384,14 @@ def main():
     with open(os.path.join(OUT, "bands_summary.txt"), "w") as f:
         f.write(report + "\n")
 
-    # --- tabla ---
+    # table
     tex = build_table(steady_sum, adv_sum)
     with open(os.path.join(OUT, "tabla1_bands.tex"), "w") as f:
         f.write(tex + "\n")
     print("\n" + "="*78 + "\nTABLA 1 (LaTeX)\n" + "="*78)
     print(tex)
 
-    # --- figuras ---
+    # figures
     spectral_figure("arquitectura", "Fig3_arquitectura")
     spectral_figure("activacion",   "Fig4_activacion")
     spectral_figure("fourier",      "Fig5_fourier")
