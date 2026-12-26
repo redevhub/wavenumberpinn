@@ -11,7 +11,10 @@ Each PINN configuration is trained with **five random seeds** (0–4). The
 repository reproduces the quantitative results and every figure of the paper:
 the certified wavenumber bands (Table 1), the spectral figures (Fig. 3–6), the
 dissipation recovery (Fig. 7) and the training-loss versus projection-residual
-decoupling (Fig. 8).
+decoupling (Fig. 8). It also reproduces the four extensions of the paper
+(Tables 2–5, Fig. 9–15): the two-dimensional generalisation, the diagnostic as a
+model-selection criterion, the multi-frequency superposition error, and the
+nonlinear Burgers cascade.
 
 ## Requirements
 
@@ -51,6 +54,17 @@ Run every script from the repository root.
 ├── block1_validity.py              # range-of-validity numbers (Sec. 3.3)
 ├── plotBaseline.py                 # plotting helpers for the FD baseline
 │
+│   # --- paper extensions (2D, selection, multi-frequency, Burgers) ---
+├── block_steady_2d.py              # 2D steady, 5 seeds       -> steady2d_*.json (Sec. 3.5-3.6)
+├── fig_verification_2d.py          # 2D directional FD verification (Fig. 9)
+├── analisis_2d.py                  # reads steady2d_*.json    -> out2d/ (Fig. 10-12, Table 2)
+├── seleccion_1d.py                 # model selection from steady_*.json -> out_sel/ (Fig. 13, Table 3)
+├── block_multifreq.py              # multi-frequency, 5 seeds -> multifreq_results.json (Sec. 3.8)
+├── analisis_multifreq.py           # reads multifreq_results.json -> out_mf/ (Fig. 14, Table 4)
+├── ref_burgers.py                  # spectral Newton reference (imported by analisis_burgers.py)
+├── block_burgers.py                # Burgers, 5 seeds, 3 nu   -> burgers_results.json (Sec. 3.9)
+├── analisis_burgers.py             # reads burgers_results.json -> out_bg/ (Fig. 15, Table 5)
+│
 │   # --- seed-study results (inputs to analisis_final.py) ---
 ├── steady_2x64.json   steady_2x128.json   steady_4x64.json
 ├── steady_act_tanh.json   steady_act_sin.json   steady_act_tg.json
@@ -58,7 +72,14 @@ Run every script from the repository root.
 ├── advpura_2x64.json   advpura_2x128.json   advpura_4x64.json
 ├── advpura_act_tanh.json   advpura_act_sin.json   advpura_act_tg.json
 ├── advpura_F2.json   advpura_F4.json   advpura_F6.json
-└── advdiff_4x64.json   advdiff_act_tg.json   advdiff_F4.json
+├── advdiff_4x64.json   advdiff_act_tg.json   advdiff_F4.json
+│
+│   # --- extension results ---
+├── steady2d_2x64.json   steady2d_2x128.json   steady2d_4x64.json
+├── steady2d_act_tanh.json   steady2d_act_sin.json   steady2d_act_tg.json
+├── steady2d_F2.json   steady2d_F4.json   steady2d_F6.json
+├── multifreq_results.json
+└── burgers_results.json
 
 ```
 
@@ -90,6 +111,46 @@ python modified_wavenumber_effects.py   # Fig. 1
 python kevv_baseline.py                 # Fig. 2 (analytic FD dispersion / dissipation)
 python block1_validity.py               # range-of-validity numbers (Sec. 3.3)
 ```
+
+## Paper extensions: 2D, model selection, multi-frequency and the Burgers cascade
+
+These scripts reproduce the four extensions of the paper. Each trains the same
+nine configurations with five random seeds.
+
+### Two spatial dimensions (Sec. 3.5–3.6)
+
+```bash
+python fig_verification_2d.py   # Fig. 9  (directional FD verification; self-contained)
+python block_steady_2d.py       # -> steady2d_*.json   (9 configs, 5 seeds)
+python analisis_2d.py           # reads steady2d_*.json -> out2d/ (Fig. 10-12, Table 2)
+```
+
+### The diagnostic as a model-selection criterion (Sec. 3.7)
+
+```bash
+python seleccion_1d.py          # reads the steady_*.json already in the repo
+                                # -> out_sel/ (Fig. 13, Table 3)
+```
+
+### Multi-frequency probing and the superposition error (Sec. 3.8)
+
+```bash
+python block_multifreq.py       # -> multifreq_results.json  (9 configs, 5 seeds, 2 packets)
+python analisis_multifreq.py    # reads multifreq_results.json -> out_mf/ (Fig. 14, Table 4)
+```
+
+### Nonlinear case: the Burgers cascade (Sec. 3.9)
+
+`ref_burgers.py` is the spectral-Newton reference (a library imported by the
+analysis script; running it directly just prints the reference spectra).
+
+```bash
+python block_burgers.py         # -> burgers_results.json  (9 configs, 5 seeds, 3 viscosities)
+python analisis_burgers.py      # reads burgers_results.json + ref_burgers -> out_bg/ (Fig. 15, Table 5)
+```
+
+The provided `steady2d_*.json`, `multifreq_results.json` and `burgers_results.json`
+reproduce these figures directly; rerun the `block_*` scripts only to regenerate them.
 
 ## Retraining from scratch (optional)
 
